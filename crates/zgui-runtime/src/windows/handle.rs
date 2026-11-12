@@ -421,6 +421,22 @@ impl WindowHandle {
         self.shared.close_reason.clone().into()
     }
 
+    /// The light or dark scheme the window's document is styled in: [`WindowHandle::prefers_dark`]
+    /// as a scheme.
+    ///
+    /// The `prefers-color-scheme` media query matches against this value. It is light until the
+    /// platform reports a preference for the window.
+    pub fn color_scheme(&self) -> Signal<ColorScheme> {
+        let dark = self.shared.dark.clone();
+        Signal::derive(move || {
+            if dark.get() {
+                ColorScheme::Dark
+            } else {
+                ColorScheme::Light
+            }
+        })
+    }
+
     /// The surface, while there is one to act on.
     fn surface(&self) -> Option<Arc<dyn Surface>> {
         if self.shared.closed.get() {
