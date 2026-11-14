@@ -39,6 +39,8 @@ pub const USER_AGENT_SHEET: &str = r#"
 @property --zgui-scrollbar-gutter { syntax: "*"; inherits: false; }
 /* `overflow-anchor`, renamed the same way. CSS does not inherit it either. */
 @property --zgui-overflow-anchor { syntax: "*"; inherits: false; }
+/* A measured virtual list keeps its rows in place itself, and anchoring would move them again. */
+[data-zgui-measured] { --zgui-overflow-anchor: none; }
 
 :root {
     display: block;

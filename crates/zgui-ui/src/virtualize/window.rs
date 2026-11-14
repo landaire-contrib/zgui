@@ -278,6 +278,17 @@ pub(crate) fn length(value: f32) -> f32 {
     }
 }
 
+/// Where row `index` of `rows` falls in a compressed extent, in CSS pixels.
+pub(crate) fn compressed_offset(rows: usize, index: usize) -> f32 {
+    let last = rows.saturating_sub(1);
+    if last == 0 {
+        return 0.0;
+    }
+
+    let fraction = (index.min(last) as f64) / last as f64;
+    (fraction * f64::from(MAX_EXTENT)) as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::{VirtualWindow, window};

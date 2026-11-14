@@ -213,8 +213,8 @@ pub use crate::tooltip::{
     TooltipProps, TooltipProvider, TooltipProviderProps, TooltipTrigger, TooltipTriggerProps,
 };
 pub use crate::virtualize::{
-    KeyedVirtualList, KeyedVirtualListProps, KeyedVirtualize, MeasuredWindow, VirtualList,
-    VirtualListProps, VirtualWindow, Virtualize,
+    KeyedVirtualList, KeyedVirtualListProps, KeyedVirtualize, MeasuredRows, MeasuredRowsWindow,
+    MeasuredVirtualize, MeasuredWindow, VirtualList, VirtualListProps, VirtualWindow, Virtualize,
 };
 
 pub use crate::aspect_ratio::{AspectRatio, AspectRatioProps};

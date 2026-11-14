@@ -11,18 +11,30 @@
 //!
 //! [`KeyedVirtualize`] and [`KeyedVirtualList`] are the same pair for keyed rows of any height,
 //! which are measured once they are built.
+//!
+//! [`MeasuredVirtualize`] is the mechanism of [`Virtualize`] for rows that differ in height, which
+//! are measured as they are built.
 
+mod heights;
 mod keyed;
 mod keyed_list;
 mod list;
+mod measure;
 mod measured;
+mod measured_rows_window;
+mod measured_state;
+mod measured_virtualize;
 mod style;
+mod sums;
 mod window;
 
 pub use crate::virtualize::keyed::KeyedVirtualize;
 pub use crate::virtualize::keyed_list::{KeyedVirtualList, KeyedVirtualListProps};
 pub use crate::virtualize::list::{VirtualList, VirtualListProps};
+pub use crate::virtualize::measure::MeasuredRows;
 pub use crate::virtualize::measured::{MeasuredWindow, measured_window};
+pub use crate::virtualize::measured_rows_window::MeasuredRowsWindow;
+pub use crate::virtualize::measured_virtualize::MeasuredVirtualize;
 pub use crate::virtualize::style::{KeyedVirtualListStyle, VirtualListStyle};
 pub use crate::virtualize::window::{MAX_EXTENT, VirtualWindow, window};
 
@@ -71,8 +83,8 @@ use zgui::reactive::LocalStorage;
 /// heights: measuring row 4 200 means building row 4 200, which is the cost virtualisation exists
 /// to avoid. This is therefore a fixed-height list, the height is declared, and a style sheet that
 /// disagrees with the declaration produces a scrollbar of the wrong length rather than a wrong set
-/// of rows. [`KeyedVirtualize`] estimates the rows it has not built instead, and measures the
-/// ones it has.
+/// of rows. [`KeyedVirtualize`] and [`MeasuredVirtualize`] estimate the rows they have not built
+/// instead, and measure the ones they have.
 ///
 /// The declaration is a signal, so an application that lets a person choose the row height moves
 /// the list that is open rather than the next one it builds. A plain number is a declaration that
