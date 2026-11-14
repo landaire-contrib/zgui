@@ -201,16 +201,8 @@ pub fn window(
         };
     }
 
-    let offset = if offset.is_finite() {
-        offset.max(0.0)
-    } else {
-        0.0
-    };
-    let viewport = if viewport.is_finite() {
-        viewport.max(0.0)
-    } else {
-        0.0
-    };
+    let offset = length(offset);
+    let viewport = length(viewport);
 
     // Rounded up, plus one: a port 400px tall showing 20px rows meets twenty-one rows whenever it
     // is scrolled to anything but an exact multiple of the row height.
@@ -274,6 +266,15 @@ pub fn window(
         trail: (rows - end) as f32 * row_size,
         row_size,
         port: viewport,
+    }
+}
+
+/// A length in CSS pixels as a window reads it: never negative, and zero when it is not a number.
+pub(crate) fn length(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
     }
 }
 
