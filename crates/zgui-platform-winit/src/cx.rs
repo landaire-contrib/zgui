@@ -220,10 +220,7 @@ impl PlatformCx for WinitCx<'_> {
         });
         let window = self
             .event_loop
-            .create_window(owned_by(
-                window_attributes(attributes, self.shared.scheme.get()),
-                owner.as_deref(),
-            ))
+            .create_window(owned_by(window_attributes(attributes), owner.as_deref()))
             .map_err(|error| PlatformError::SurfaceCreation(error.to_string()))?;
         let window = Arc::new(window);
 
