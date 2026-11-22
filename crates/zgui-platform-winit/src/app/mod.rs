@@ -327,6 +327,7 @@ impl<A: AppHandler> ApplicationHandler<UserEvent> for WinitApp<A> {
             if let SurfaceEvent::ColorSchemeChanged(scheme) = translated {
                 self.shared.set_scheme(scheme);
             }
+            let leave = events::leave_after_lift(&translated);
             let cx = WinitCx::new(&self.shared, event_loop);
             let id = Surface::id(surface.as_ref());
             if matches!(translated, SurfaceEvent::RedrawRequested) && surface.exposed() {
@@ -334,6 +335,9 @@ impl<A: AppHandler> ApplicationHandler<UserEvent> for WinitApp<A> {
                 self.handler.surface_event(&cx, id, SurfaceEvent::Exposed);
             }
             self.handler.surface_event(&cx, id, translated);
+            if let Some(leave) = leave {
+                self.handler.surface_event(&cx, id, leave);
+            }
         }
 
         if relayout {
