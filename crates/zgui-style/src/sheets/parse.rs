@@ -50,7 +50,7 @@ impl ParseContext<'_> {
         // The engine drops the renamed properties; their custom properties survive the parse.
         let css = zgui_css::values::renamed::rename_declarations(css);
         Stylesheet::from_str(
-            &css,
+            &zgui_css::environment::substitute(&css),
             self.url.clone(),
             origin,
             media,

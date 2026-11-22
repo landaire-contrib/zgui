@@ -40,7 +40,7 @@ pub(crate) fn attribute(css: &str) -> PropertyDeclarationBlock {
     // The engine drops the renamed properties; their custom properties survive the parse.
     let css = zgui_css::values::renamed::rename_declarations(css);
     parse_style_attribute(
-        &css,
+        &zgui_css::environment::substitute(&css),
         &base_url(),
         None,
         QuirksMode::NoQuirks,

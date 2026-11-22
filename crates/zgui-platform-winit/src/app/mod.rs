@@ -285,6 +285,14 @@ impl<A: AppHandler> ApplicationHandler<UserEvent> for WinitApp<A> {
         // withheld leaves a screen reader's highlight in the place the window used to be.
         a11y::observe(Surface::id(surface.as_ref()), surface.window(), &event);
 
+        if matches!(
+            event,
+            winit::event::WindowEvent::Resized(_)
+                | winit::event::WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            surface.observe_safe_area();
+        }
+
         let destroyed = matches!(event, winit::event::WindowEvent::Destroyed);
         if matches!(event, winit::event::WindowEvent::Occluded(false)) {
             surface.uncovered();
