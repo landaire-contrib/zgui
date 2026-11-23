@@ -79,7 +79,14 @@ impl World<'_> {
             self.overlay_shown,
         )
         .or_else(|| {
-            crate::hit::scrollbar::at(self.layout, self.hit, self.clips, self.spatial, point)
+            crate::hit::scrollbar::at(
+                self.document.store(),
+                self.layout,
+                self.hit,
+                self.clips,
+                self.spatial,
+                point,
+            )
         })
     }
 

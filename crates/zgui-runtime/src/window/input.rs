@@ -1019,6 +1019,10 @@ impl Window {
     /// Carries out the commands in the queue until none are left, for at most eight rounds.
     fn carry_out_issued(&mut self, timestamp: Timestamp) {
         for _ in 0..8u8 {
+            // A view that removed the focused element, or made it inert, leaves focus where no key
+            // may go. Focus goes back to the window, where a shortcut hears it, and the blur is
+            // announced below with every other focus move.
+            self.drop_focus_that_went(timestamp);
             // Before the commands are taken, because a focus move made by the event that has just
             // finished has to be announced before anything that move causes is acted on — and
             // because a handler for it issues commands of its own, which this loop then drains.
@@ -1134,7 +1138,8 @@ impl Window {
         }
     }
 
-    /// Moves focus off the element that held it when that element is no longer in the document.
+    /// Moves focus off the element that held it when that element is no longer in the document, or
+    /// is inert.
     ///
     /// While a modal surface holds the keyboard, focus goes to the surface's first focusable
     /// element, so the surface's keys keep working. Otherwise nothing has focus.
@@ -1148,11 +1153,12 @@ impl Window {
         let held = {
             let document = self.document.borrow();
             let store = document.store();
-            store.index_of(node).is_some_and(|index| {
+            let attached = store.index_of(node).is_some_and(|index| {
                 store
                     .core(index)
                     .has_flags(zgui_dom::NodeFlags::IN_DOCUMENT)
-            })
+            });
+            attached && !zgui_input::inert::is_inert(store, node)
         };
         if held {
             return;
