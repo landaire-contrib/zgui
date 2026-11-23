@@ -13,6 +13,7 @@ use zgui_text::{
 use crate::raster::faces::FaceBytes;
 use crate::raster::image::convert;
 use crate::raster::outline::Outlines;
+use crate::raster::sbix;
 use crate::system::FontSystem;
 
 /// The sources a monochrome or subpixel request draws from, in order of preference.
@@ -91,6 +92,12 @@ impl Rasteriser {
         if key.style == RasterStyle::Color
             && let Ok(font) = skrifa::FontRef::from_index(blob.data(), index)
             && let Some(image) = crate::raster::colr::rasterize(&font, key, coords)
+        {
+            return Some(image);
+        }
+        // Swash reads no `emjc` or `flip` records, and answers an outline mask for them.
+        if key.style == RasterStyle::Color
+            && let Some(image) = sbix::apple_bitmap(blob.data(), index, key.glyph, key.size())
         {
             return Some(image);
         }
