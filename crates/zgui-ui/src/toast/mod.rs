@@ -12,6 +12,7 @@ pub use crate::toast::style::ToastStyle;
 
 use zgui::prelude::*;
 use zgui::{component, view};
+use zgui_ui_primitives::dismiss::LayerStack;
 
 /// What the toaster's rules are installed under.
 pub(crate) const SHEET: &str = "zui-toast";
@@ -200,10 +201,11 @@ pub fn Toaster(
     }
 
     // A press on a toast is the toast's, so a dialog open under the region does not take it for a
-    // press outside itself.
+    // press outside itself. A reader confined to an open dialog or menu still hears a notice.
     let region = NodeRef::new();
     {
-        let stack = zgui_ui_primitives::dismiss::LayerStack::current();
+        let stack = LayerStack::current();
+        stack.keep_readable(region);
         let layer = stack.push_passive(OverlayLayer::Toast, region);
         on_cleanup_local(move || stack.pop(layer));
     }
@@ -218,6 +220,7 @@ pub fn Toaster(
                 node_ref = region,
                 class = "zui-toast__region",
                 class = ToastStyle::CLASS,
+                node_ref = region,
                 attr:data-corner = corner.name(),
                 // Collapsed into a deck while nobody is looking at it, and fanned out the moment
                 // the pointer arrives. The same hold that stops the deadlines is what opens it,
