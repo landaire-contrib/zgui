@@ -22,6 +22,8 @@ pub(crate) struct Entry {
     leaving: bool,
     /// Whether the surface answers nothing and only shields the layers below it.
     passive: bool,
+    /// Whether what is under the layer counts as covered while it is open.
+    covers: bool,
 }
 
 impl Entry {
@@ -34,6 +36,7 @@ impl Entry {
             mounted: false,
             leaving: false,
             passive: false,
+            covers: false,
         }
     }
 
@@ -71,6 +74,16 @@ impl Entry {
     /// Records whether it has been asked to close.
     pub(crate) fn set_leaving(&mut self, leaving: bool) {
         self.leaving = leaving;
+    }
+
+    /// Whether what is under it counts as covered while it is open.
+    pub(crate) fn covers(&self) -> bool {
+        self.covers
+    }
+
+    /// Records whether what is under it counts as covered while it is open.
+    pub(crate) fn set_covers(&mut self, covers: bool) {
+        self.covers = covers;
     }
 
     /// Whether the layer is still on the screen, recording that it has been seen there.
