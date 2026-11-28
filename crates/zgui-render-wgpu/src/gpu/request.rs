@@ -1,6 +1,7 @@
 //! The features and limits an application asks for on top of what the renderer asks for.
 
 use crate::error::OpenError;
+use crate::pipeline::layout::STORAGE_BUFFERS_PER_STAGE;
 
 /// The features and limits that an application asks for on each device that this crate opens.
 ///
@@ -10,7 +11,8 @@ use crate::error::OpenError;
 /// device loss.
 ///
 /// The renderer asks for its own optional features in addition to the request. Each device
-/// gets the limits of its adapter, or the downlevel limits on GL, raised to the required limits.
+/// gets the limits of its adapter, or on GL the downlevel limits with the storage buffers that the
+/// pipelines bind, raised to the required limits.
 ///
 /// The request does not give the features whose names start with `EXPERIMENTAL`, because wgpu
 /// enables them only with an unsafe acknowledgement. A device does not get one as an optional
@@ -113,13 +115,30 @@ pub(crate) struct Offer<'a> {
     pub(crate) renderer_limits: wgpu::Limits,
 }
 
+/// The limits the renderer gives a device on an adapter of `backend` that has `adapter` limits.
+///
+/// A GL adapter gets the downlevel limits rather than its own, because its own are routinely more
+/// than a device created from it will grant. The downlevel limits allow fewer storage buffers than
+/// the pipelines bind, so that limit is raised to [`STORAGE_BUFFERS_PER_STAGE`].
+pub fn renderer_limits(backend: wgpu::Backend, adapter: &wgpu::Limits) -> wgpu::Limits {
+    if backend != wgpu::Backend::Gl {
+        return adapter.clone();
+    }
+
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: STORAGE_BUFFERS_PER_STAGE,
+        ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.clone())
+    }
+}
+
 /// Applies `request` to what an adapter offers.
 ///
 /// # Errors
 ///
 /// Returns [`OpenError::ExperimentalFeatures`] where the request requires an experimental
-/// feature, [`OpenError::MissingFeatures`] where the adapter lacks a required feature, and
-/// [`OpenError::Limit`] where it is below a required limit.
+/// feature, [`OpenError::MissingFeatures`] where the adapter lacks a required feature,
+/// [`OpenError::Limit`] where it is below a required limit, and [`OpenError::RendererLimit`]
+/// where it has fewer storage buffers than the pipelines bind.
 pub(crate) fn resolve(request: &DeviceRequest, offer: &Offer<'_>) -> Result<Resolved, OpenError> {
     let experimental = wgpu::Features::all_experimental_mask();
     let refused = request.required_features & experimental;
@@ -152,6 +171,15 @@ pub(crate) fn resolve(request: &DeviceRequest, offer: &Offer<'_>) -> Result<Reso
                 .or_better_values_from(required)
         }
     };
+
+    let storage_buffers = offer.limits.max_storage_buffers_per_shader_stage;
+    if storage_buffers < STORAGE_BUFFERS_PER_STAGE {
+        return Err(OpenError::RendererLimit {
+            name: "max_storage_buffers_per_shader_stage",
+            required: u64::from(STORAGE_BUFFERS_PER_STAGE),
+            allowed: u64::from(storage_buffers),
+        });
+    }
 
     // wgpu refuses a device with an experimental feature unless the descriptor carries the unsafe
     // acknowledgement, so the request leaves them out.
@@ -269,6 +297,33 @@ mod tests {
         assert_eq!(name, "max_texture_dimension_2d");
         assert_eq!(value, u64::from(required.max_texture_dimension_2d));
         assert_eq!(allowed, u64::from(adapter.max_texture_dimension_2d));
+    }
+
+    #[test]
+    fn an_adapter_with_too_few_storage_buffers_is_refused() {
+        let adapter = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: 4,
+            ..wgpu::Limits::default()
+        };
+
+        let error = resolve(
+            &DeviceRequest::new(),
+            &offer(wgpu::Features::empty(), &adapter),
+        )
+        .expect_err("an adapter that cannot bind the pipelines is refused");
+
+        let text = error.to_string();
+        let OpenError::RendererLimit {
+            name,
+            required,
+            allowed,
+        } = error
+        else {
+            panic!("the wrong error: {text}");
+        };
+        assert_eq!(name, "max_storage_buffers_per_shader_stage");
+        assert_eq!(required, u64::from(STORAGE_BUFFERS_PER_STAGE));
+        assert_eq!(allowed, 4);
     }
 
     #[test]

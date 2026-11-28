@@ -80,7 +80,8 @@ impl Gpu {
     /// Opens a device on `adapter`, or says why it could not.
     ///
     /// A GL adapter is asked for the downlevel limit set rather than its own, because its own is
-    /// routinely more than a device created from it will grant.
+    /// routinely more than a device created from it will grant. The storage buffer limit of that
+    /// set is raised to what the pipelines bind.
     ///
     /// `request` states the features and limits that the application asks for in addition to the
     /// features of the renderer. See [`DeviceRequest`].
@@ -89,7 +90,8 @@ impl Gpu {
     ///
     /// Returns [`OpenError::ExperimentalFeatures`] where `request` requires an experimental feature,
     /// [`OpenError::MissingFeatures`] or [`OpenError::Limit`] where the adapter does not satisfy
-    /// `request`, and [`OpenError::Refused`] where `request_device` refused.
+    /// `request`, [`OpenError::RendererLimit`] where the adapter cannot bind the storage buffers of
+    /// the pipelines, and [`OpenError::Refused`] where `request_device` refused.
     ///
     /// # Vulkan device extensions
     ///
@@ -126,11 +128,7 @@ impl Gpu {
     ) -> Result<Self, OpenError> {
         let info = adapter.get_info();
         let adapter_limits = adapter.limits();
-        let renderer_limits = if info.backend == wgpu::Backend::Gl {
-            wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits.clone())
-        } else {
-            adapter_limits.clone()
-        };
+        let renderer_limits = request::renderer_limits(info.backend, &adapter_limits);
         let resolved = request::resolve(
             request,
             &request::Offer {

@@ -28,6 +28,16 @@ pub enum OpenError {
         /// The value that the adapter allows.
         allowed: u64,
     },
+    /// The adapter does not reach a limit that the pipelines of the renderer need.
+    #[error("the adapter limit {name} is {allowed}, and the renderer requires {required}")]
+    RendererLimit {
+        /// The name of the limit, as the field of [`wgpu::Limits`] is named.
+        name: &'static str,
+        /// The value that the renderer requires.
+        required: u64,
+        /// The value that the adapter allows.
+        allowed: u64,
+    },
     /// The driver refused to create the device.
     #[error("the driver refused the device: {0}")]
     Refused(#[from] wgpu::RequestDeviceError),
@@ -45,6 +55,9 @@ pub enum PresentError {
     /// Making or configuring the presentation raised a validation error.
     #[error("the presentation raised a validation error: {0}")]
     Validation(wgpu::Error),
+    /// Building the pipelines on the device raised a validation error.
+    #[error("building the pipelines raised a validation error: {0}")]
+    Pipeline(wgpu::Error),
 }
 
 /// What made the candidate loop pass over an adapter.

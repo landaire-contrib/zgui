@@ -399,8 +399,10 @@ impl<W: Into<wgpu::SurfaceTarget<'static>> + Clone> Proof for WindowSurface<W> {
 /// the driver and the compositor. Error scopes belong to one thread, so the configure's scope is
 /// pushed and popped on the scoped thread. Other targets configure on this thread, after the
 /// pipelines: a GL context or a Metal layer is bound to the thread that uses it, and a Windows
-/// swap chain can send messages to the window's thread while this thread waits. A candidate that
-/// is refused at the configure discards the pipelines built for it.
+/// swap chain can send messages to the window's thread while this thread waits. The pipelines are
+/// built inside an error scope of their own, so a device that cannot build one is refused instead
+/// of raising an uncaptured error. A candidate that is refused at the configure discards the
+/// pipelines built for it.
 fn offer(
     gpu: &Arc<Gpu>,
     present: &mut impl Proof,
@@ -423,17 +425,27 @@ fn offer(
         presentation.apply_pending(gpu);
         futures::executor::block_on(scope.pop())
     };
+    let build = || {
+        let scope = gpu.device().push_error_scope(wgpu::ErrorFilter::Validation);
+        state.prepare(formats);
+        futures::executor::block_on(scope.pop())
+    };
     let threaded =
         cfg!(target_os = "linux") && gpu.adapter().get_info().backend == wgpu::Backend::Vulkan;
     let validation = if threaded {
-        let configured = std::thread::scope(|threads| {
+        let (built, configured) = std::thread::scope(|threads| {
             let configuring = threads.spawn(|| configure(&mut presentation));
-            state.prepare(formats);
-            configuring.join()
+            let built = build();
+            (built, configuring.join())
         });
+        if let Some(error) = built {
+            return Err(PresentError::Pipeline(error));
+        }
         configured.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     } else {
-        state.prepare(formats);
+        if let Some(error) = build() {
+            return Err(PresentError::Pipeline(error));
+        }
         configure(&mut presentation)
     };
     match validation {

@@ -12,6 +12,8 @@ use zgui_bits::DamageSet;
 use zgui_geom::{Scale, Size};
 use zgui_render::{FrameOutcome, RenderTarget, Renderer};
 use zgui_render_wgpu::gpu::adapter;
+use zgui_render_wgpu::gpu::request::renderer_limits;
+use zgui_render_wgpu::pipeline::layout::STORAGE_BUFFERS_PER_STAGE;
 use zgui_render_wgpu::{
     AdapterPreference, DeviceRequest, Gpu, GraphicsOptions, OpenError, SharedGraphics, wgpu,
 };
@@ -193,5 +195,56 @@ fn a_name_preference_lists_the_named_adapter_first() {
         "{} is first, and {} was named",
         named[0].name,
         last.name
+    );
+}
+
+/// The limits that a GL device gets are enough to build every pipeline, on any adapter that the
+/// renderer accepts.
+#[test]
+fn the_gl_limits_build_every_pipeline() {
+    let test = "the_gl_limits_build_every_pipeline";
+    let _device = device_lock();
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: adapter::requested_backends(),
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let candidate = match futures::executor::block_on(
+        instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+    ) {
+        Ok(candidate) => candidate,
+        Err(error) => {
+            eprintln!("{test}: skipped, no usable graphics device ({error})");
+            return;
+        }
+    };
+    let offered = candidate.limits();
+    if offered.max_storage_buffers_per_shader_stage < STORAGE_BUFFERS_PER_STAGE {
+        eprintln!(
+            "{test}: skipped, {} has too few storage buffers for the renderer",
+            candidate.get_info().name
+        );
+        return;
+    }
+    let limits = renderer_limits(wgpu::Backend::Gl, &offered);
+    let (device, queue) =
+        futures::executor::block_on(candidate.request_device(&wgpu::DeviceDescriptor {
+            label: Some("test.gl_limits"),
+            required_limits: limits,
+            ..Default::default()
+        }))
+        .expect("an adapter grants a device with the GL limits");
+
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let gpu = Gpu::from_existing(instance, candidate, device.clone(), queue);
+    let renderer = SharedGraphics::with_gpu(Arc::clone(&gpu))
+        .renderer_offscreen(target(), wgpu::TextureFormat::Bgra8Unorm, false)
+        .expect("the adopted device opens a renderer");
+    let error = futures::executor::block_on(scope.pop());
+
+    drop(renderer);
+    assert!(
+        error.is_none(),
+        "{} could not build the pipelines with the GL limits: {error:?}",
+        gpu.describe()
     );
 }

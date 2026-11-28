@@ -2,6 +2,13 @@
 
 use crate::gpu::device::Gpu;
 
+/// The most storage buffers that one pipeline binds in one shader stage.
+///
+/// A mark draw binds the four side tables of [`Layouts::frame`], the three buffers of
+/// [`Layouts::instances`] and the payload of [`Layouts::marks`]. A device below this limit
+/// cannot build the pipelines.
+pub const STORAGE_BUFFERS_PER_STAGE: u32 = 8;
+
 /// The layouts every pipeline is built from.
 ///
 /// Three of them read a texture, and they are deliberately not one layout. A copy reads exactly
