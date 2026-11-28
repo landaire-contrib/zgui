@@ -272,6 +272,7 @@ pub(crate) fn open_device(
             }
             match offer(&gpu, &mut present) {
                 Ok(opened) => {
+                    log_passed_over(&rejections);
                     tracing::info!(adapter = %gpu.describe(), "graphics device opened");
                     return Ok(opened);
                 }
@@ -301,6 +302,7 @@ pub(crate) fn open_device(
         };
         match offer(&gpu, &mut present) {
             Ok(opened) => {
+                log_passed_over(&rejections);
                 tracing::warn!(
                     adapter = %gpu.describe(),
                     "graphics device opened without the Vulkan device extensions that were asked \
@@ -319,6 +321,20 @@ pub(crate) fn open_device(
         tracing::warn!(backends = ?backends, "no graphics adapter was found");
     }
     Err(adapter::unavailable(rejections))
+}
+
+/// Logs each adapter that the candidate loop passed over before one opened.
+///
+/// Where no adapter opens, the rejections travel in the failure. Where one opens, this is the only
+/// record of why a better adapter was not used.
+fn log_passed_over(rejections: &[Rejection]) {
+    for rejection in rejections {
+        tracing::warn!(
+            adapter = %adapter::describe(&rejection.adapter),
+            reason = %rejection.reason,
+            "graphics adapter passed over"
+        );
+    }
 }
 
 /// What the candidate loop proves each adapter against.
