@@ -398,6 +398,10 @@ pub struct SurfaceRenderCx<'a> {
     pub generation: u64,
     /// The adapter the device was opened on.
     pub adapter_info: &'a wgpu::AdapterInfo,
+    /// The formats other than its own that the texture can be viewed as: the renderer's
+    /// [`view_formats`](SurfaceRenderer::view_formats), or none on a device that cannot view a
+    /// texture in another format.
+    pub view_formats: &'a [wgpu::TextureFormat],
     /// Whether another frame was asked for; written through
     /// [`request_animation_frame`](SurfaceRenderCx::request_animation_frame).
     animate: &'a mut bool,
@@ -426,6 +430,9 @@ pub trait SurfaceRenderer: 'static {
 
     /// The other formats the texture can be viewed as, for example the `*Srgb` twin of a plain
     /// format, so that a render pass encodes through it.
+    ///
+    /// Dropped on a device without [`wgpu::DownlevelFlags::VIEW_FORMATS`], which includes every
+    /// GL device. [`SurfaceRenderCx::view_formats`] names the formats the texture has.
     fn view_formats(&self) -> &[wgpu::TextureFormat] {
         &[]
     }
@@ -515,6 +522,8 @@ enum Producer {
         renderer: Box<dyn SurfaceRenderer>,
         /// The texture the last render filled, kept until the size or device changes.
         texture: Option<wgpu::Texture>,
+        /// The formats other than its own that `texture` can be viewed as.
+        view_formats: Vec<wgpu::TextureFormat>,
         /// Whether the last render asked to run again.
         animate: bool,
         /// Whether anything has been drawn since the texture last changed identity.
@@ -561,10 +570,17 @@ pub struct WgpuSurfaces {
     device: Option<usize>,
     /// The device generation handed out in [`GpuShare`]s.
     generation: u64,
-    /// The current device's adapter, read once per generation.
-    adapter_info: Option<wgpu::AdapterInfo>,
+    /// The current device, read once per generation.
+    device_facts: Option<DeviceFacts>,
     /// The next external-texture name.
     next_external: u64,
+}
+
+/// What is read of the current device once per generation.
+struct DeviceFacts {
+    adapter_info: wgpu::AdapterInfo,
+    /// Whether a texture can be viewed in formats other than its own. No GL device can.
+    view_formats: bool,
 }
 
 impl WgpuSurfaces {
@@ -575,7 +591,7 @@ impl WgpuSurfaces {
             scanned_at: None,
             device: None,
             generation: 0,
-            adapter_info: None,
+            device_facts: None,
             next_external: 1,
         }
     }
@@ -606,7 +622,11 @@ impl EmbedHost for WgpuSurfaces {
                 let lost = self.device.is_some();
                 self.device = Some(identity);
                 self.generation += 1;
-                self.adapter_info = Some(share.adapter_info());
+                let flags = share.gpu.adapter().get_downlevel_capabilities().flags;
+                self.device_facts = Some(DeviceFacts {
+                    adapter_info: share.adapter_info(),
+                    view_formats: flags.contains(wgpu::DownlevelFlags::VIEW_FORMATS),
+                });
                 let share = GpuShare {
                     gpu: Arc::clone(&share.gpu),
                     generation: self.generation,
@@ -643,7 +663,7 @@ impl EmbedHost for WgpuSurfaces {
             self.rescan(cx);
         }
 
-        let current = share.as_ref().zip(self.adapter_info.as_ref());
+        let current = share.as_ref().zip(self.device_facts.as_ref());
         for (&node, binding) in &mut self.bindings {
             let outcome = Self::sync_one(node, binding, cx, current);
             report.animating |= outcome;
@@ -771,6 +791,7 @@ impl WgpuSurfaces {
                 Producer::Callback {
                     renderer: parked.renderer,
                     texture: None,
+                    view_formats: Vec::new(),
                     animate: false,
                     drawn: false,
                     invalidator: parked.invalidator,
@@ -854,7 +875,7 @@ impl WgpuSurfaces {
         node: NodeKey,
         binding: &mut Binding,
         cx: &mut EmbedSyncCx<'_>,
-        current: Option<(&GpuShare, &wgpu::AdapterInfo)>,
+        current: Option<(&GpuShare, &DeviceFacts)>,
     ) -> bool {
         let id = ReplacedId::new(node);
 
@@ -933,7 +954,7 @@ impl WgpuSurfaces {
             }
         }
 
-        let Some((share, adapter_info)) = current else {
+        let Some((share, facts)) = current else {
             return false;
         };
         let gpu = Arc::clone(&share.gpu);
@@ -986,6 +1007,7 @@ impl WgpuSurfaces {
             Producer::Callback {
                 renderer: producer,
                 texture,
+                view_formats,
                 animate,
                 drawn,
                 invalidator,
@@ -997,6 +1019,10 @@ impl WgpuSurfaces {
                     .as_ref()
                     .is_none_or(|held| held.width() != size.width || held.height() != size.height);
                 if needs_texture {
+                    view_formats.clear();
+                    if facts.view_formats {
+                        view_formats.extend_from_slice(producer.view_formats());
+                    }
                     *texture = Some(gpu.device().create_texture(&wgpu::TextureDescriptor {
                         label: Some("zgui.surface"),
                         size: wgpu::Extent3d {
@@ -1012,7 +1038,7 @@ impl WgpuSurfaces {
                             | wgpu::TextureUsages::TEXTURE_BINDING
                             | wgpu::TextureUsages::COPY_DST
                             | producer.usage(),
-                        view_formats: producer.view_formats(),
+                        view_formats: view_formats.as_slice(),
                     }));
                     *drawn = false;
                 }
@@ -1034,7 +1060,8 @@ impl WgpuSurfaces {
                         scale: cx.scale,
                         timestamp: cx.timestamp,
                         generation: share.generation,
-                        adapter_info,
+                        adapter_info: &facts.adapter_info,
+                        view_formats: view_formats.as_slice(),
                         animate,
                     };
                     producer.render(&mut cx_render);
