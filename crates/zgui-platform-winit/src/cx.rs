@@ -14,6 +14,7 @@ use zgui_platform::{
 use crate::clipboard::DesktopClipboard;
 use crate::clock::SystemClock;
 use crate::monitor;
+use crate::placement::{Desktop, Placement};
 use crate::surface::{WinitSurface, a11y, owned_by, window_attributes};
 use crate::theme;
 use crate::waker::{ProxyWaker, UserEvent};
@@ -238,9 +239,24 @@ impl PlatformCx for WinitCx<'_> {
                 .find(|surface| Surface::id(surface.as_ref()) == parent)
                 .map(|surface| Arc::clone(surface.window()))
         });
+        let primary = self.event_loop.primary_monitor();
+        let desktop = Desktop::new(primary.as_ref());
+        let outputs: Vec<_> = self
+            .event_loop
+            .available_monitors()
+            .map(|monitor| desktop.output(&monitor))
+            .collect();
+        let placement = Placement {
+            position: attributes.position,
+            size: attributes.size,
+        }
+        .on(&outputs, primary.map(|monitor| desktop.output(&monitor)));
         let window = self
             .event_loop
-            .create_window(owned_by(window_attributes(attributes), owner.as_deref()))
+            .create_window(owned_by(
+                window_attributes(attributes, placement, desktop),
+                owner.as_deref(),
+            ))
             .map_err(|error| PlatformError::SurfaceCreation(error.to_string()))?;
         let window = Arc::new(window);
 

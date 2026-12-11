@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 
 use accesskit::TreeUpdate;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::dpi::LogicalSize;
 use winit::window::Window;
 use zgui_geom::{Css, CssPx, Device, DevicePx, Point, Size};
 use zgui_platform::{
@@ -23,6 +23,7 @@ use zgui_platform::{
     WindowLevel,
 };
 
+use crate::placement::Desktop;
 use crate::surface::exposure::Exposure;
 use crate::waker::ProxyWaker;
 
@@ -388,16 +389,16 @@ impl Surface for WinitSurface {
     fn set_position(&self, position: Point<CssPx, Css>) {
         // Winit answers a compositor that places windows itself by doing nothing here, which is the
         // no-op this contract asks for; nothing extra is needed to make it silent.
-        self.window
-            .set_outer_position(LogicalPosition::new(position.x.0, position.y.0));
+        let desktop = Desktop::new(self.window.primary_monitor().as_ref());
+        self.window.set_outer_position(desktop.to_winit(position));
     }
 
     fn position(&self) -> Option<Point<CssPx, Css>> {
-        let scale = self.window.scale_factor();
-        self.window.outer_position().ok().map(|position| {
-            let position: LogicalPosition<f64> = position.to_logical(scale);
-            Point::new(CssPx(position.x as f32), CssPx(position.y as f32))
-        })
+        let desktop = Desktop::new(self.window.primary_monitor().as_ref());
+        self.window
+            .outer_position()
+            .ok()
+            .map(|position| desktop.to_css(position, self.scale()))
     }
 
     fn is_maximized(&self) -> bool {

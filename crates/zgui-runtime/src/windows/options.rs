@@ -200,7 +200,9 @@ impl WindowOptions {
 
     /// Where it should open, measured from the desktop's origin.
     ///
-    /// Ignored where a desktop places windows itself, which is every Wayland compositor.
+    /// Ignored where a desktop places windows itself, which is every Wayland compositor. The
+    /// desktop places a window whose title bar would be on no output. A window larger than the
+    /// output it opens on is made smaller.
     pub fn with_position(mut self, x: f32, y: f32) -> Self {
         self.attributes.position = Some(Point::new(CssPx(x), CssPx(y)));
         self

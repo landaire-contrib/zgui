@@ -551,6 +551,14 @@ impl WindowHandle {
         self.surface().and_then(|surface| surface.position())
     }
 
+    /// Whether the window is minimised, when the desktop says.
+    ///
+    /// `None` on a desktop that does not tell a window, and while the window is closed. Windows
+    /// reports the size and position of a minimised window as zero and off every output.
+    pub fn is_minimized(&self) -> Option<bool> {
+        self.surface().and_then(|surface| surface.is_minimized())
+    }
+
     /// Allows or forbids the user resizing the window.
     pub fn set_resizable(&self, resizable: bool) {
         self.act(|surface| surface.set_resizable(resizable));
