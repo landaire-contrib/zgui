@@ -317,7 +317,9 @@ impl App {
 
     /// Where the window should open, measured from the desktop's origin.
     ///
-    /// Ignored where a desktop places windows itself, which is every Wayland compositor.
+    /// Ignored where a desktop places windows itself, which is every Wayland compositor. The
+    /// desktop places a window whose title bar would be on no output. A window larger than the
+    /// output it opens on is made smaller.
     pub fn with_position(mut self, x: f32, y: f32) -> Self {
         self.inner.attributes_mut().position = Some(zgui_geom::Point::new(
             zgui_geom::CssPx(x),

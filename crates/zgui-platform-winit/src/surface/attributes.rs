@@ -1,9 +1,10 @@
 //! What a window is asked for before it exists.
 
-use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::dpi::LogicalSize;
 use winit::window::{Fullscreen, WindowAttributes};
 use zgui_platform::{FullscreenMode, SurfaceAttributes};
 
+use crate::placement::{Desktop, Placement};
 use crate::surface::chrome;
 use crate::theme;
 
@@ -17,8 +18,13 @@ use crate::theme;
 ///
 /// Sizes cross as *logical* sizes, which is the platform's name for the space a layout is written
 /// in. Handing physical pixels over instead would make a window on a doubled display come out
-/// twice the size it was asked for.
-pub(crate) fn window(attributes: &SurfaceAttributes) -> WindowAttributes {
+/// twice the size it was asked for. The position and size come from `placement`, which is the
+/// request made reachable on the desktop's outputs.
+pub(crate) fn window(
+    attributes: &SurfaceAttributes,
+    placement: Placement,
+    desktop: Desktop,
+) -> WindowAttributes {
     // Only a stated preference is passed on. On macOS a theme pins the window's appearance, and
     // the window then stops following a change of the system appearance.
     let theme = attributes.theme.map(theme::theme);
@@ -32,7 +38,7 @@ pub(crate) fn window(attributes: &SurfaceAttributes) -> WindowAttributes {
         .with_window_level(chrome::level(attributes.level))
         .with_theme(theme)
         .with_visible(false);
-    if let Some(size) = attributes.size {
+    if let Some(size) = placement.size {
         window = window.with_inner_size(LogicalSize::new(size.width.0, size.height.0));
     }
     if let Some(size) = attributes.min_size {
@@ -41,8 +47,8 @@ pub(crate) fn window(attributes: &SurfaceAttributes) -> WindowAttributes {
     if let Some(size) = attributes.max_size {
         window = window.with_max_inner_size(LogicalSize::new(size.width.0, size.height.0));
     }
-    if let Some(position) = attributes.position {
-        window = window.with_position(LogicalPosition::new(position.x.0, position.y.0));
+    if let Some(position) = placement.position {
+        window = window.with_position(desktop.to_winit(position));
     }
     if let Some(mode) = attributes.fullscreen {
         window = window.with_fullscreen(Some(opening_fullscreen(mode)));
@@ -155,9 +161,20 @@ fn application_name(window: WindowAttributes, id: &str) -> WindowAttributes {
 
 #[cfg(test)]
 mod tests {
-    use super::window;
+    use winit::window::WindowAttributes;
     use zgui_geom::{CssPx, Point, Size};
     use zgui_platform::{ColorScheme, Decorations, FullscreenMode, SurfaceAttributes, WindowLevel};
+
+    use crate::placement::{Desktop, Placement};
+
+    /// The window attributes for `attributes`, placed as asked.
+    fn window(attributes: &SurfaceAttributes) -> WindowAttributes {
+        let placement = Placement {
+            position: attributes.position,
+            size: attributes.size,
+        };
+        super::window(attributes, placement, Desktop::Scaled(1.0))
+    }
 
     #[test]
     fn a_window_is_always_asked_for_hidden_however_it_was_requested() {
