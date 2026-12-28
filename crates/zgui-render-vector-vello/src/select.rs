@@ -27,12 +27,20 @@ pub enum Choice {
 /// Read from what the *device* turned out to support rather than from what the adapter promised,
 /// because the two can disagree and only one of them is the thing that will be asked to run a
 /// shader.
+///
+/// The software adapter of Windows (WARP) reports compute shaders, but its shader compiler has an
+/// access violation on the shaders of the path renderer. Thus it gets [`Choice::Coverage`].
 pub fn chosen(gpu: &Gpu) -> Choice {
-    if gpu.capabilities().vector_compute {
+    if gpu.capabilities().vector_compute && !is_warp(&gpu.adapter().get_info()) {
         Choice::Compute
     } else {
         Choice::Coverage
     }
+}
+
+/// Whether `info` describes WARP, the software adapter of Direct3D 12.
+fn is_warp(info: &wgpu::AdapterInfo) -> bool {
+    info.backend == wgpu::Backend::Dx12 && info.device_type == wgpu::DeviceType::Cpu
 }
 
 /// The rasteriser for `gpu`, sized for a surface of `size` device pixels.
@@ -57,9 +65,9 @@ pub fn for_device(gpu: &Arc<Gpu>, size: Size<i32, Device>) -> Box<dyn VectorSour
     } else {
         tracing::info!(
             adapter = %gpu.describe(),
-            "this device runs no compute shaders over writable storage textures, so vector \
-             content is rasterised by the simpler path: no blend or compose set, and multisampled \
-             coverage rather than analytic"
+            "this device cannot run the path renderer's compute shaders, so vector content is \
+             rasterised by the simpler path: no blend or compose set, and multisampled coverage \
+             rather than analytic"
         );
     }
     Box::new(CoverageRaster::new(gpu, width, height))
