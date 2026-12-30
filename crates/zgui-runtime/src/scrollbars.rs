@@ -40,7 +40,7 @@ pub struct Scrollbars {
 
 impl Default for Scrollbars {
     fn default() -> Self {
-        Self::classic()
+        Self::platform()
     }
 }
 
@@ -55,6 +55,16 @@ impl Scrollbars {
     const THIN: f32 = 8.0 / 15.0;
     /// How long overlay bars stay shown when the application states nothing.
     const HIDE_AFTER: Duration = Duration::from_millis(1000);
+
+    /// The bars of the platform: overlay bars on touch-first platforms (iOS and Android), and
+    /// classic bars elsewhere.
+    pub const fn platform() -> Self {
+        if cfg!(any(target_os = "ios", target_os = "android")) {
+            Self::overlay()
+        } else {
+            Self::classic()
+        }
+    }
 
     /// Classic bars, each in a gutter that layout reserves.
     ///
@@ -160,6 +170,13 @@ impl Scrollbars {
 #[cfg(test)]
 mod tests {
     use super::Scrollbars;
+
+    #[test]
+    fn the_platform_bars_are_overlay_on_touch_first_platforms_only() {
+        let touch_first = cfg!(any(target_os = "ios", target_os = "android"));
+        assert_eq!(Scrollbars::platform().is_overlay(), touch_first);
+        assert_eq!(Scrollbars::default(), Scrollbars::platform());
+    }
 
     #[test]
     fn the_classic_defaults_are_device_pixels_and_a_stated_width_scales() {

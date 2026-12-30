@@ -373,6 +373,20 @@ impl Window {
                 changed |= self.overlay.hover(over, now);
             }
             self.overlay.hold(self.router.held_bar(), now);
+            // A finger put down on a scroll container shows its bars, as iOS shows its scroll
+            // indicators when a touch lands, so the person sees what can scroll before it moves.
+            if let SurfaceEvent::Pointer {
+                action: zgui_vocab::PointerAction::Pressed,
+                event: pointer,
+                ..
+            } = event
+                && pointer.kind == zgui_vocab::PointerKind::Touch
+                && let Some(container) =
+                    target.and_then(|from| self.scroll_chain(from).first().copied())
+            {
+                self.overlay.scrolled(container, now);
+                changed = true;
+            }
             if changed {
                 self.request_frame();
             }

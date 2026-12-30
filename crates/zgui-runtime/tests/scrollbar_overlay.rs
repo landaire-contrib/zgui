@@ -319,3 +319,28 @@ fn a_box_drawn_over_the_bar_takes_the_pointer() {
         "the cover is over the bar, so the bar is not hovered"
     );
 }
+
+#[test]
+fn a_finger_put_down_on_the_page_shows_its_bars_before_anything_moves() {
+    let mut harness = page();
+    assert_eq!(alpha(&harness), 0.0, "nothing scrolled yet");
+
+    harness.touch(
+        PointerAction::Pressed,
+        zgui_vocab::PointerId::new(1),
+        Point::<CssPx, Css>::new(CssPx(200.0), CssPx(150.0)),
+        Timestamp::ORIGIN,
+    );
+    harness.settle(4);
+    assert_eq!(offset(&harness), 0.0, "the finger has not moved");
+    assert_eq!(alpha(&harness), 1.0, "the bars show");
+
+    harness.touch(
+        PointerAction::Released,
+        zgui_vocab::PointerId::new(1),
+        Point::<CssPx, Css>::new(CssPx(200.0), CssPx(150.0)),
+        Timestamp::ORIGIN,
+    );
+    run(&mut harness, DELAY + Duration::from_millis(600));
+    assert_eq!(alpha(&harness), 0.0, "and hide after the delay");
+}

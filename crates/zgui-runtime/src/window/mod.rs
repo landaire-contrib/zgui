@@ -905,7 +905,7 @@ impl Window {
             virtual_keyboard: keyboard,
             translucent: false,
             text_antialiasing: text_aa::TextAntialiasing::default(),
-            scrollbars: crate::Scrollbars::classic(),
+            scrollbars: crate::Scrollbars::platform(),
             overlay: Default::default(),
             subpixel_order: None,
             occluded: false,

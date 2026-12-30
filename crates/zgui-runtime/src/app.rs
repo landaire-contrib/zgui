@@ -191,7 +191,7 @@ impl App {
             style_threads: None,
             layout_threads: None,
             text_antialiasing: crate::TextAntialiasing::default(),
-            scrollbars: crate::Scrollbars::classic(),
+            scrollbars: crate::Scrollbars::platform(),
             primary_window: true,
             zoom: crate::windows::Zoom::ONE,
         }
@@ -259,7 +259,8 @@ impl App {
 
     /// Sets how every window shows its scrollbars: in a gutter or over the content, and how thick.
     ///
-    /// The default is [`Scrollbars::classic`](crate::Scrollbars::classic).
+    /// The default is [`Scrollbars::platform`](crate::Scrollbars::platform): overlay bars on iOS and
+    /// Android, and classic bars elsewhere.
     pub fn with_scrollbars(mut self, scrollbars: crate::Scrollbars) -> Self {
         self.scrollbars = scrollbars;
         self
