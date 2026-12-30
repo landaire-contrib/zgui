@@ -381,8 +381,7 @@ impl Window {
                 ..
             } = event
                 && pointer.kind == zgui_vocab::PointerKind::Touch
-                && let Some(container) =
-                    target.and_then(|from| self.scroll_chain(from).first().copied())
+                && let Some(container) = target.and_then(|from| self.first_scrollable(from))
             {
                 self.overlay.scrolled(container, now);
                 changed = true;

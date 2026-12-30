@@ -320,6 +320,56 @@ fn a_box_drawn_over_the_bar_takes_the_pointer() {
     );
 }
 
+/// The page with a box at its top that is a scroll container but holds too little to scroll.
+fn page_with_a_short_scroller() -> Harness<Runtime> {
+    let css = format!(
+        "{CSS}
+         .inner {{ display: block; width: 100%; height: 100px; overflow-y: auto }}
+         .short {{ display: block; width: 100%; height: 20px }}"
+    );
+    let handler = App::new()
+        .with_title("test")
+        .with_size(400.0, 300.0)
+        .with_stylesheet(&css)
+        .with_renderer(Box::new(capture))
+        .with_scrollbars(Scrollbars::overlay().width(10.0).hide_after(DELAY))
+        .into_handler(|cx: &mut BuildCx<'_>| {
+            let view = zgui_elements::column()
+                .class("root")
+                .child(
+                    zgui_elements::column()
+                        .class("inner")
+                        .child(zgui_elements::column().class("short")),
+                )
+                .child(zgui_elements::column().class("filler"));
+            Box::new(view.into_view().build(cx)) as Box<dyn zgui_view::Anchor>
+        })
+        .expect("the reactive runtime installs");
+    let mut harness = Harness::new(handler);
+    harness.settle(8);
+    harness
+}
+
+#[test]
+fn a_finger_put_down_on_a_box_that_cannot_scroll_shows_the_bars_of_the_page() {
+    let mut harness = page_with_a_short_scroller();
+    assert_eq!(alpha(&harness), 0.0, "nothing scrolled yet");
+
+    // Inside the inner box, which is `overflow-y: auto` with nothing to scroll.
+    harness.touch(
+        PointerAction::Pressed,
+        zgui_vocab::PointerId::new(1),
+        Point::<CssPx, Css>::new(CssPx(200.0), CssPx(50.0)),
+        Timestamp::ORIGIN,
+    );
+    harness.settle(4);
+    assert_eq!(
+        alpha(&harness),
+        1.0,
+        "the bars of the page, which the finger can scroll, show"
+    );
+}
+
 #[test]
 fn a_finger_put_down_on_the_page_shows_its_bars_before_anything_moves() {
     let mut harness = page();

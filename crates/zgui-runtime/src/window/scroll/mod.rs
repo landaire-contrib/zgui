@@ -980,6 +980,22 @@ impl Window {
         chain
     }
 
+    /// The innermost container in `from`'s scroll chain that a person can scroll: its content
+    /// overflows its scrollport on an axis whose overflow is `auto` or `scroll`.
+    ///
+    /// A container that cannot scroll is passed over, as a touch pan passes it over.
+    pub(super) fn first_scrollable(&self, from: NodeKey) -> Option<NodeKey> {
+        let chain = self.scroll_chain(from);
+        let layout = self.layout.borrow();
+        chain.into_iter().find(|container| {
+            let region = zgui_layout::scroll_region::region_of_element(&layout, *container);
+            region.is_some_and(|region| {
+                let limit = region.hand_limit();
+                limit.x.0 > 0.0 || limit.y.0 > 0.0
+            })
+        })
+    }
+
     /// Which container a `scroll_to` moves, and where to.
     fn destination(
         &self,
