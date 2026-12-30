@@ -23,6 +23,8 @@ pub(crate) struct RowHeights {
     built: HashMap<usize, f32>,
     /// Where measurements are held per key, when they are.
     keys: Option<Box<dyn RowKeys>>,
+    /// Whether the first visible row is followed by its key also at or above the first row.
+    follows_at_top: bool,
 }
 
 /// What a change to the heights did.
@@ -51,7 +53,17 @@ impl RowHeights {
             sums: PrefixSums::default(),
             built: HashMap::new(),
             keys,
+            follows_at_top: false,
         }
+    }
+
+    /// The same list, following the first visible row by its key also at or above the first row.
+    ///
+    /// For a list read from its bottom, where rows inserted at the top are older rows that load
+    /// while the reader is at the top, and the rows on screen stay where they are.
+    pub(crate) fn following_at_top(mut self) -> Self {
+        self.follows_at_top = true;
+        self
     }
 
     /// How many rows there are.
@@ -70,14 +82,14 @@ impl RowHeights {
     /// keyed list that row is found by its key, so a row that moves to another index stays where
     /// it was on screen. A list at or above its first row follows no key, as CSS scroll anchoring
     /// picks no anchor at offset zero: rows inserted at the top or a reorder show the new first
-    /// row.
+    /// row. A list made with [`RowHeights::following_at_top`] follows the key there too.
     pub(crate) fn rebuild(
         &mut self,
         rows: usize,
         estimate: &dyn Fn(usize) -> f32,
         offset: f64,
     ) -> Change {
-        let by_key = offset > 0.0;
+        let by_key = self.follows_at_top || offset > 0.0;
         self.anchored(offset, |heights, anchor| Applied {
             moved: true,
             anchor: heights.recount(rows, estimate, anchor, by_key),

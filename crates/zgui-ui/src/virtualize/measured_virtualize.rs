@@ -85,7 +85,36 @@ impl MeasuredVirtualize {
         measured: MeasuredRows,
         overscan: usize,
     ) -> Self {
-        let measured = Measured::new(viewport, rows, measured, viewport.observe_scroll());
+        Self::with(viewport, rows, measured, overscan, false)
+    }
+
+    /// The same, keeping the rows on screen in place also when rows are inserted while the port is
+    /// at the first row, as a list read from its bottom does when it loads older rows.
+    pub(crate) fn following_at_top(
+        viewport: NodeRef,
+        rows: Signal<usize, LocalStorage>,
+        measured: MeasuredRows,
+        overscan: usize,
+    ) -> Self {
+        Self::with(viewport, rows, measured, overscan, true)
+    }
+
+    /// [`MeasuredVirtualize::new`], following the first visible row by its key at the first row
+    /// when `follows_at_top` says so.
+    fn with(
+        viewport: NodeRef,
+        rows: Signal<usize, LocalStorage>,
+        measured: MeasuredRows,
+        overscan: usize,
+        follows_at_top: bool,
+    ) -> Self {
+        let measured = Measured::new(
+            viewport,
+            rows,
+            measured,
+            viewport.observe_scroll(),
+            follows_at_top,
+        );
         Self {
             window: measured.window(overscan),
             measured,

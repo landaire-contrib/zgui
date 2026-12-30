@@ -469,6 +469,34 @@ fn a_page_inserted_above_leaves_every_row_on_screen_in_place() {
 }
 
 #[test]
+fn a_page_inserted_while_the_port_is_at_the_top_leaves_every_row_on_screen_in_place() {
+    let mut chat = Chat::open(lines(100..200, even), None);
+    chat.parts.loading.set(true);
+    chat.stage.settle();
+    chat.scroll_to(0.0);
+    let before = chat.on_screen();
+    assert_eq!(
+        before.first().map(|(key, _)| *key),
+        Some(100),
+        "the port shows the first row under the mark"
+    );
+
+    // The older page comes in while the reader is at the top, and the mark goes with it.
+    chat.parts.lines.update(|lines| {
+        lines
+            .splice(0..0, self::lines(60..100, even))
+            .for_each(drop);
+    });
+    chat.parts.loading.set(false);
+    chat.stage.settle();
+    assert_eq!(
+        chat.on_screen(),
+        before,
+        "the rows the reader was at stay where they were"
+    );
+}
+
+#[test]
 fn the_host_is_told_once_for_each_approach_to_an_end() {
     let mut chat = Chat::open(lines(100..200, even), None);
     assert_eq!(chat.near_start.get(), 0);

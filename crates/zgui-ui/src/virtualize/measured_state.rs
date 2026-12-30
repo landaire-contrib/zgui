@@ -84,10 +84,16 @@ impl Measured {
         rows: Signal<usize, LocalStorage>,
         measured: MeasuredRows,
         scroll: Signal<ScrollPosition, LocalStorage>,
+        follows_at_top: bool,
     ) -> Self {
         let MeasuredRows { estimate, keys } = measured;
+        let heights = RowHeights::new(keys);
         let state = StoredValue::new_local(State {
-            heights: RowHeights::new(keys),
+            heights: if follows_at_top {
+                heights.following_at_top()
+            } else {
+                heights
+            },
             estimate,
             pending: None,
             origin: 0.0,

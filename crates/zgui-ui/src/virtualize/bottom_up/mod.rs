@@ -143,7 +143,8 @@ where
         let key: Rc<dyn Fn(usize) -> K> = Rc::new(key);
         let keyed = Rc::clone(&key);
         let port = NodeRef::new();
-        let seen = MeasuredVirtualize::new(
+        // Older rows come in at the top while the reader is there, and the rows on screen stay.
+        let seen = MeasuredVirtualize::following_at_top(
             port,
             rows,
             measured.keyed(move |index| keyed(index)),
