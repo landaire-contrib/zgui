@@ -62,6 +62,40 @@ const SHEET: &str = "zui-virtual-list";
 /// visible one changes height, the list scrolls by the same amount, so the rows on screen stay
 /// where they are. [`MeasuredRows`] says what the measurements cost.
 ///
+/// To scroll to a row, make the window with [`MeasuredVirtualize::new`] over a [`NodeRef`] and
+/// give it as `virtualize`. [`MeasuredVirtualize::scroll_to_row_aligned`] then puts a row at the
+/// top, in the middle or just into view, from the measured heights:
+///
+/// ```no_run
+/// use zgui::prelude::*;
+/// use zgui::reactive::{LocalStorage, RwSignal};
+/// use zgui::view::ScrollBehavior;
+/// use zgui::{component, view};
+/// use zgui_ui::prelude::*;
+///
+/// /// A long list of entries.
+/// #[component]
+/// fn Entries(seen: MeasuredVirtualize, count: RwSignal<usize, LocalStorage>) -> impl IntoView {
+///     view! {
+///         VirtualList(
+///             count = count,
+///             virtualize = seen,
+///             label = "Entries",
+///             row = move |index: usize| view! { text {{format!("entry {index}")}} }
+///         )
+///     }
+/// }
+///
+/// /// Shows the row a key selected, moving the list as little as possible.
+/// fn follow(seen: MeasuredVirtualize, selected: usize) {
+///     seen.scroll_to_row_aligned(selected, RowAlign::Nearest, ScrollBehavior::Instant);
+/// }
+///
+/// let count = RwSignal::new_local(5_000_usize);
+/// let seen = MeasuredVirtualize::new(NodeRef::new(), count.into(), MeasuredRows::new(48.0), 4);
+/// follow(seen, 120);
+/// ```
+///
 /// ```
 /// use zgui::prelude::*;
 /// use zgui::reactive::RwSignal;
@@ -108,6 +142,14 @@ pub fn VirtualList<V, F>(
     /// Measures each row as it is built, so that the rows can differ in height.
     #[prop(optional)]
     measured: Option<MeasuredRows>,
+    /// A measured window that the caller made over the scroll container, for a caller that
+    /// scrolls to a row with [`MeasuredVirtualize::scroll_to_row_aligned`].
+    ///
+    /// The list follows it and records the scroll container in the [`NodeRef`] it watches. The
+    /// window's row count, measurements and slack apply, so `node_ref`, `measured` and `overscan`
+    /// are unused when it is given.
+    #[prop(optional)]
+    virtualize: Option<MeasuredVirtualize>,
     /// How many rows beyond each edge of the port to build, so a fast scroll shows rows rather
     /// than a gap.
     #[prop(default = 4)]
@@ -132,12 +174,13 @@ where
     F: Fn(usize) -> V + 'static,
 {
     install_stylesheet(SHEET, VirtualListStyle::CSS);
-    let viewport = node_ref.unwrap_or_default();
-    let seen = match measured {
-        Some(measured) => {
+    let viewport = virtualize.map_or_else(|| node_ref.unwrap_or_default(), |seen| seen.viewport());
+    let seen = match (virtualize, measured) {
+        (Some(seen), _) => Seen::Measured(seen),
+        (None, Some(measured)) => {
             Seen::Measured(MeasuredVirtualize::new(viewport, count, measured, overscan))
         }
-        None => Seen::Declared(Virtualize::new(viewport, count, row_size, overscan)),
+        (None, None) => Seen::Declared(Virtualize::new(viewport, count, row_size, overscan)),
     };
     let measuring = seen.measured();
     let row = Rc::new(row);

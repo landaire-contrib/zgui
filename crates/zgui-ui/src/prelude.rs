@@ -221,7 +221,7 @@ pub use crate::tooltip::{
 pub use crate::virtualize::{
     BottomUp, BottomUpList, BottomUpListProps, KeyedVirtualList, KeyedVirtualListProps,
     KeyedVirtualize, MeasuredRows, MeasuredRowsWindow, MeasuredVirtualize, MeasuredWindow,
-    VirtualList, VirtualListProps, VirtualWindow, Virtualize,
+    RowAlign, VirtualList, VirtualListProps, VirtualWindow, Virtualize,
 };
 
 pub use crate::aspect_ratio::{AspectRatio, AspectRatioProps};

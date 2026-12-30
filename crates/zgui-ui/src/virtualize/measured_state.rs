@@ -220,6 +220,16 @@ impl Measured {
             .flatten()
     }
 
+    /// How tall the port is, in CSS pixels, from the scroll position the container last reported.
+    /// Read without subscribing.
+    pub(crate) fn port_height(self) -> f32 {
+        let height = self
+            .scroll
+            .try_get_untracked()
+            .map_or(0.0, |position| position.scrollport.height.0);
+        height / css_scale(self.viewport)
+    }
+
     /// How far below the top of the container the first row starts, in CSS pixels.
     pub(crate) fn origin(self) -> f32 {
         self.state
@@ -673,6 +683,47 @@ mod tests {
             list.on_screen(5_000),
             0.0,
             "row 5 000 is at the top of the port"
+        );
+    }
+
+    #[test]
+    fn a_row_is_scrolled_just_into_view_or_to_the_middle_by_its_measured_height() {
+        use crate::virtualize::RowAlign;
+
+        let mut list = List::open(2);
+        list.lay_out(every_fourth);
+        let asked = list.scrolls().len();
+
+        // Row 2 starts at 80px, inside the port.
+        list.seen
+            .scroll_to_row_aligned(2, RowAlign::Nearest, ScrollBehavior::Instant);
+        assert_eq!(list.scrolls().len(), asked, "a row in view stays");
+
+        // Row 12 is built and measured at 60px, three times its estimate, and starts at 360px: its
+        // bottom 20px are below the port.
+        assert_eq!(list.seen.offset_of(12), Some(360.0));
+        list.seen
+            .scroll_to_row_aligned(12, RowAlign::Nearest, ScrollBehavior::Instant);
+        assert_eq!(
+            list.scrolls().last(),
+            Some(&ScrollTarget::Offset(Point::new(
+                DevicePx(0.0),
+                DevicePx(20.0)
+            ))),
+            "the list moves by the part of row 12 below the port"
+        );
+        list.carry_out_scrolls();
+        list.lay_out(every_fourth);
+        assert_eq!(list.on_screen(12) + 60.0, PORT, "row 12 ends at the bottom");
+
+        list.seen
+            .scroll_to_row_aligned(12, RowAlign::Center, ScrollBehavior::Instant);
+        list.carry_out_scrolls();
+        list.lay_out(every_fourth);
+        assert_eq!(
+            list.on_screen(12) + 30.0,
+            PORT * 0.5,
+            "the middle of row 12 at the middle of the port"
         );
     }
 

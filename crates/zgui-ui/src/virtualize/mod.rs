@@ -41,7 +41,7 @@ pub use crate::virtualize::list::{VirtualList, VirtualListProps};
 pub use crate::virtualize::measure::MeasuredRows;
 pub use crate::virtualize::measured::{MeasuredWindow, measured_window};
 pub use crate::virtualize::measured_rows_window::MeasuredRowsWindow;
-pub use crate::virtualize::measured_virtualize::MeasuredVirtualize;
+pub use crate::virtualize::measured_virtualize::{MeasuredVirtualize, RowAlign};
 pub use crate::virtualize::style::{KeyedVirtualListStyle, VirtualListStyle};
 pub use crate::virtualize::window::{MAX_EXTENT, VirtualWindow, window};
 

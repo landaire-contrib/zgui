@@ -433,7 +433,7 @@ pub use crate::tooltip::{
 pub use crate::virtualize::{
     BottomUp, BottomUpList, BottomUpListProps, BottomUpListStyle, KeyedVirtualList,
     KeyedVirtualListProps, KeyedVirtualListStyle, KeyedVirtualize, MeasuredRows, MeasuredRowsWindow,
-    MeasuredVirtualize, MeasuredWindow, VirtualList, VirtualListProps, VirtualListStyle,
+    MeasuredVirtualize, MeasuredWindow, RowAlign, VirtualList, VirtualListProps, VirtualListStyle,
     VirtualWindow, Virtualize,
 };
 

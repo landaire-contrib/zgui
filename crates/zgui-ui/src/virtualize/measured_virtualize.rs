@@ -160,14 +160,35 @@ impl MeasuredVirtualize {
         self.measured
     }
 
+    /// The scroll container this window watches.
+    #[must_use]
+    pub const fn viewport(&self) -> NodeRef {
+        self.viewport
+    }
+
     /// Scrolls the container so that row `index` starts at the top of the port.
     ///
-    /// The offset is where the row sits when this is called. With an instant scroll, the rows
-    /// above `index` that are built and measured on arrival move the container on to keep row
-    /// `index` at the top. A smooth scroll heads for that offset, and rows measured on the way that
-    /// are not above the port by then can leave it short of row `index` or past it.
+    /// The same as [`MeasuredVirtualize::scroll_to_row_aligned`] with [`RowAlign::Start`].
     pub fn scroll_to_row(&self, index: usize, behavior: ScrollBehavior) {
-        let Some(offset) = self.offset_of(index) else {
+        self.scroll_to_row_aligned(index, RowAlign::Start, behavior);
+    }
+
+    /// Scrolls the container so that row `index` stands in the port as `align` says.
+    ///
+    /// The row's place and height are the ones it has when this is called: its measurement where
+    /// it has one and its estimate where it does not. With an instant scroll, the rows above
+    /// `index` that are built and measured on arrival move the container on to keep row `index`
+    /// where it landed. A smooth scroll heads for that offset, and rows measured on the way that are
+    /// not above the port by then can leave it short of row `index` or past it.
+    ///
+    /// [`RowAlign::Nearest`] does not scroll for a row that is already in view.
+    pub fn scroll_to_row_aligned(&self, index: usize, align: RowAlign, behavior: ScrollBehavior) {
+        let (Some(top), Some(height)) = (self.offset_of(index), self.measured.height_of(index))
+        else {
+            return;
+        };
+        let at = self.measured.offset() as f32;
+        let Some(offset) = align.offset(top, height, at, self.measured.port_height()) else {
             return;
         };
 
@@ -175,5 +196,98 @@ impl MeasuredVirtualize {
         let down = DevicePx(offset * css_scale(self.viewport));
         self.viewport
             .scroll_to(ScrollTarget::Offset(Point::new(across, down)), behavior);
+    }
+}
+
+/// Where a row stands in the port after [`MeasuredVirtualize::scroll_to_row_aligned`].
+///
+/// The same choices as [`ScrollTarget::IntoView`], [`ScrollTarget::IntoViewStart`],
+/// [`ScrollTarget::IntoViewCenter`] and [`ScrollTarget::IntoViewEnd`], for a row that may not be
+/// built.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub enum RowAlign {
+    /// The top of the row at the top of the port.
+    #[default]
+    Start,
+    /// The middle of the row at the middle of the port.
+    Center,
+    /// The bottom of the row at the bottom of the port.
+    End,
+    /// The smallest scroll that shows the row. A row above the port, or a row taller than the
+    /// port, goes to the top. A row below the port goes to the bottom. A row in view stays.
+    Nearest,
+}
+
+impl RowAlign {
+    /// The offset that puts a row at `top` that is `height` tall where this says, in a port `port`
+    /// tall whose top is at `at`. All in CSS pixels. `None` when the container stays where it is.
+    ///
+    /// The offset is not clamped. The container clamps it to its extent.
+    fn offset(self, top: f32, height: f32, at: f32, port: f32) -> Option<f32> {
+        let bottom = top + height;
+        match self {
+            Self::Start => Some(top),
+            Self::Center => Some(top + (height - port) * 0.5),
+            Self::End => Some(bottom - port),
+            Self::Nearest if top < at || height > port => Some(top),
+            Self::Nearest if bottom > at + port => Some(bottom - port),
+            Self::Nearest => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RowAlign;
+
+    #[test]
+    fn each_alignment_puts_a_row_where_it_says() {
+        // A 40px row at 1 000px, in a 400px port at 200px.
+        assert_eq!(
+            RowAlign::Start.offset(1_000.0, 40.0, 200.0, 400.0),
+            Some(1_000.0)
+        );
+        assert_eq!(
+            RowAlign::Center.offset(1_000.0, 40.0, 200.0, 400.0),
+            Some(820.0)
+        );
+        assert_eq!(
+            RowAlign::End.offset(1_000.0, 40.0, 200.0, 400.0),
+            Some(640.0)
+        );
+    }
+
+    #[test]
+    fn nearest_moves_as_little_as_shows_the_row() {
+        assert_eq!(
+            RowAlign::Nearest.offset(1_000.0, 40.0, 200.0, 400.0),
+            Some(640.0),
+            "a row below the port comes up to its bottom"
+        );
+        assert_eq!(
+            RowAlign::Nearest.offset(100.0, 40.0, 200.0, 400.0),
+            Some(100.0),
+            "a row above the port comes down to its top"
+        );
+        assert_eq!(
+            RowAlign::Nearest.offset(180.0, 40.0, 200.0, 400.0),
+            Some(180.0),
+            "a row cut by the top of the port comes down to its top"
+        );
+        assert_eq!(
+            RowAlign::Nearest.offset(580.0, 40.0, 200.0, 400.0),
+            Some(220.0),
+            "a row cut by the bottom of the port comes up to its bottom"
+        );
+        assert_eq!(
+            RowAlign::Nearest.offset(300.0, 40.0, 200.0, 400.0),
+            None,
+            "a row in view stays"
+        );
+        assert_eq!(
+            RowAlign::Nearest.offset(300.0, 500.0, 200.0, 400.0),
+            Some(300.0),
+            "a row taller than the port goes to its top"
+        );
     }
 }
