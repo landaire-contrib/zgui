@@ -71,8 +71,9 @@ pub struct Router {
     capture: PointerCapture,
     /// Hover, press and focus.
     interaction: Interaction,
-    /// The pointer that last moved the hover, whose kind decides whether a re-test marks `:hover`.
-    hovered_by: Option<zgui_vocab::PointerId>,
+    /// The pointer that last moved the hover and its kind, which decides whether a re-test marks
+    /// `:hover`.
+    hovered_by: Option<(zgui_vocab::PointerId, PointerKind)>,
     /// The reusable resolved order.
     plan: Plan,
     /// Which element each pointer was pressed on, for deciding activation.
@@ -114,6 +115,29 @@ impl Router {
     /// Where each pointer is.
     pub fn pointers(&self) -> &Pointers {
         &self.pointers
+    }
+
+    /// The pointer a re-test of the hover reads: the one that last moved the hover, its kind and
+    /// where it is. Without one, the first pointer the router has seen, as a mouse.
+    pub fn hovering(
+        &self,
+    ) -> Option<(
+        zgui_vocab::PointerId,
+        PointerKind,
+        zgui_geom::Point<zgui_geom::DevicePx, zgui_geom::Device>,
+    )> {
+        let hovering = self.hovered_by.and_then(|(by, kind)| {
+            self.pointers
+                .all()
+                .find(|(id, _)| *id == by)
+                .map(|(id, point)| (id, kind, point))
+        });
+        hovering.or_else(|| {
+            self.pointers
+                .all()
+                .next()
+                .map(|(id, point)| (id, PointerKind::Mouse, point))
+        })
     }
 
     /// Routes one pointer event.
@@ -338,10 +362,7 @@ impl Router {
     pub fn rehit(&mut self, world: &World<'_>) -> Moved {
         // The pointer that moved the hover, because the re-test keeps its kind: a finger held
         // beside a moving cursor must not have the cursor's `:hover` moved onto it.
-        let hovering = self
-            .hovered_by
-            .and_then(|by| self.pointers.all().find(|(id, _)| *id == by));
-        let Some((pointer, point)) = hovering.or_else(|| self.pointers.all().next()) else {
+        let Some((pointer, _, point)) = self.hovering() else {
             return Moved::default();
         };
         // Through the capture, exactly as an event of its own would be. A captured pointer hovers
@@ -458,11 +479,11 @@ impl Router {
                 hover.clear(world.document, world.filter)
             }
             _ if event.kind == PointerKind::Touch => {
-                self.hovered_by = Some(event.id);
+                self.hovered_by = Some((event.id, event.kind));
                 hover.touch(world.document, world.filter, chain)
             }
             _ => {
-                self.hovered_by = Some(event.id);
+                self.hovered_by = Some((event.id, event.kind));
                 hover.move_to(world.document, world.filter, chain)
             }
         }

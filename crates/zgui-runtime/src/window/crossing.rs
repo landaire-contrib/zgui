@@ -73,24 +73,26 @@ impl Window {
     ///
     /// Content moving under a cursor that has not moved crosses just as real a boundary as a cursor
     /// moving over stationary content, and a handler reads the same field off either. So the
-    /// position is the one the router last saw, in the units a handler is given.
+    /// pointer is the one the re-test read, with its id and kind, at the position the router last
+    /// saw, in the units a handler is given. A finger that is still down crosses as a finger.
     pub(crate) fn pointer_now(&self) -> PointerEvent {
-        let position = self
-            .router
-            .pointers()
-            .all()
-            .next()
-            .map(|(_, point)| {
-                zgui_geom::Point::new(
-                    zgui_geom::CssPx(point.x.0 / self.scale),
-                    zgui_geom::CssPx(point.y.0 / self.scale),
-                )
-            })
-            .unwrap_or(zgui_geom::Point::new(
+        let Some((id, kind, point)) = self.router.hovering() else {
+            return PointerEvent::mouse(zgui_geom::Point::new(
                 zgui_geom::CssPx(0.0),
                 zgui_geom::CssPx(0.0),
             ));
-        PointerEvent::mouse(position)
+        };
+        PointerEvent {
+            id,
+            kind,
+            primary: true,
+            position: zgui_geom::Point::new(
+                zgui_geom::CssPx(point.x.0 / self.scale),
+                zgui_geom::CssPx(point.y.0 / self.scale),
+            ),
+            button: None,
+            pressure: None,
+        }
     }
 
     /// Tells every element that has crossed a boundary since it was last asked.

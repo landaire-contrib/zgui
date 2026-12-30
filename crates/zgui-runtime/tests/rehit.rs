@@ -107,3 +107,52 @@ fn a_box_that_appears_under_the_pointer_becomes_hovered_without_a_move() {
     );
     app.shut_down();
 }
+
+#[test]
+fn a_box_that_appears_under_a_held_finger_is_entered_by_that_finger() {
+    zgui_reactive::install().ok();
+    let shown = RwSignal::new(false);
+    let entered = Rc::new(std::cell::Cell::new(None));
+    let seen = Rc::clone(&entered);
+    let mut app = support::app(CSS, move |cx: &mut BuildCx<'_>| {
+        let seen = Rc::clone(&seen);
+        Box::new(
+            zgui_elements::column()
+                .class("cover")
+                .child(zgui_view::Show::new(
+                    move || shown.get(),
+                    move || {
+                        let seen = Rc::clone(&seen);
+                        zgui_view::AnyView::new(zgui_elements::column().class("late").on(
+                            zgui_view::events::POINTER_ENTER,
+                            move |ev| {
+                                if let zgui_vocab::Payload::Pointer(pointer) = ev.payload() {
+                                    seen.set(Some((pointer.id, pointer.kind)));
+                                }
+                            },
+                        ))
+                    },
+                ))
+                .into_view()
+                .build(cx),
+        )
+    });
+    app.settle(4);
+    let finger = zgui_vocab::PointerId::new(1);
+    app.touch(
+        PointerAction::Pressed,
+        finger,
+        Point::new(CssPx(200.0), CssPx(150.0)),
+        Timestamp::ORIGIN,
+    );
+    app.settle(4);
+
+    shown.set(true);
+    app.settle(4);
+    assert_eq!(
+        entered.get(),
+        Some((finger, zgui_vocab::PointerKind::Touch)),
+        "the box that opened under the finger was entered by the finger, not by a mouse"
+    );
+    app.shut_down();
+}
