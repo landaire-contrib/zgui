@@ -39,7 +39,8 @@ use crate::painted::stage::Stage;
 /// The page every fixture is laid out on.
 const SHEET: &str = ":root { background-color: #ffffff; color: #101010; font-family: sans-serif }
                      .page { padding: 32px; gap: 24px; align-items: flex-start }
-                     .field { width: 420px }";
+                     .field { width: 420px }
+                     .end { text-align: right }";
 
 /// Opens `view`, or reports the run skipped on a machine with no graphics device.
 macro_rules! staged {
@@ -129,6 +130,24 @@ fn field(built: &Built, initial: &str) -> impl Fn() -> AnyView + use<> {
             ThemeProvider {
                 column(class = "page") {
                     Input(node_ref = element, class = "field", label = "Name", default_value = initial)
+                }
+            }
+        })
+    }
+}
+
+/// A field holding `initial`, with its text aligned to the right.
+fn right_aligned_field(built: &Built, initial: &str) -> impl Fn() -> AnyView + use<> {
+    let built = built.clone();
+    let initial = initial.to_owned();
+    move || {
+        let element = NodeRef::new();
+        built.keep(&[element]);
+        let initial = initial.clone();
+        AnyView::new(view! {
+            ThemeProvider {
+                column(class = "page") {
+                    Input(node_ref = element, class = "field end", label = "Amount", default_value = initial)
                 }
             }
         })
@@ -416,6 +435,67 @@ fn enter_in_a_multi_line_field_opens_a_line_on_the_screen() {
         "the caret is at ({:.1},{:.1}), not in front of the second line",
         caret.origin.x.0,
         caret.origin.y.0
+    );
+}
+
+/// How far in from a field's border box its text starts: the field's padding and border.
+const FIELD_INSET: f32 = 13.0;
+
+#[test]
+fn a_right_aligned_field_draws_its_text_and_caret_at_its_right_edge() {
+    let built = Built::default();
+    let mut stage = staged!(right_aligned_field(&built, "AdaLovelace"));
+    let element = built.node(0);
+    let field = stage.rect_of(element);
+    let content_right = field.origin.x.0 + field.size.width.0 - FIELD_INSET;
+
+    let drawn = glyphs(&stage, element);
+    let right = drawn
+        .iter()
+        .map(|glyph| glyph.origin.x.0 + glyph.size.width.0)
+        .fold(f32::MIN, f32::max);
+    let left = drawn
+        .iter()
+        .map(|glyph| glyph.origin.x.0)
+        .fold(f32::MAX, f32::min);
+    assert!(
+        (content_right - right).abs() <= 3.0,
+        "the text ends at {right:.1}, and the field's content ends at {content_right:.1}"
+    );
+    assert!(
+        left > field.origin.x.0 + field.size.width.0 / 2.0,
+        "the text starts at {left:.1}, in the right half of the field"
+    );
+
+    // A click and a letter typed in the middle of the word, measured against the glyphs drawn.
+    click_before(&mut stage, element, 3);
+    stage.type_text("X");
+    stage.settle();
+    stage.repaint();
+    assert_eq!(text_of(&stage, element), "AdaXLovelace");
+    caret_between(&stage, element, 3, 4);
+}
+
+#[test]
+fn an_empty_right_aligned_field_puts_its_caret_at_its_right_edge() {
+    let built = Built::default();
+    let mut stage = staged!(right_aligned_field(&built, ""));
+    let element = built.node(0);
+    let field = stage.rect_of(element);
+    let content_right = field.origin.x.0 + field.size.width.0 - FIELD_INSET;
+
+    stage.click(Point::new(
+        DevicePx(field.origin.x.0 + 20.0),
+        DevicePx(field.origin.y.0 + field.size.height.0 / 2.0),
+    ));
+    stage.settle();
+    stage.repaint();
+
+    let caret = caret(&stage, element);
+    assert!(
+        (content_right - caret.origin.x.0).abs() <= 3.0,
+        "the caret is at {:.1}, and the field's content ends at {content_right:.1}",
+        caret.origin.x.0
     );
 }
 

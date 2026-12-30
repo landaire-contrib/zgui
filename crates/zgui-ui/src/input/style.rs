@@ -18,11 +18,14 @@ style! { pub InputStyle =>
 // No fill and no lift of its own in either scheme: the field is a hole in whatever it sits on, and
 // its border is what makes it a field. It takes the tone of the card, the popover or the strip it
 // stands on, so one field reads the same on every plane.
+//
+// A column centres the line vertically and stretches the text across the field, so `text-align`
+// on the field places the text, the caret and the selection.
 ":scope {
         position: relative;
         display: flex;
-        flex-direction: row;
-        align-items: center;
+        flex-direction: column;
+        justify-content: center;
         overflow: hidden;
         height: 34px;
         width: 100%;
@@ -58,7 +61,7 @@ style! { pub InputStyle =>
 // children are the text nodes the editing model writes. Out of flow, so that it neither moves
 // the text nor pushes the insertion point along in front of it. It spans the padding box and
 // inherits the field's side padding, so it starts where the text starts after any restyle. With
-// no `top` or `bottom`, the field's `align-items` puts it on the line the text sits on. One line,
+// no `top` or `bottom`, the field's `justify-content` puts it on the line the text sits on. One line,
 // cut with an ellipsis where it does not fit.
 ":scope:empty::before {
         content: var(--zui-field-placeholder, \"\");
