@@ -68,26 +68,38 @@ impl RowHeights {
     ///
     /// `offset` is the scroll offset, and the change answers how far it moved the row there. In a
     /// keyed list that row is found by its key, so a row that moves to another index stays where
-    /// it was on screen.
+    /// it was on screen. A list at or above its first row follows no key, as CSS scroll anchoring
+    /// picks no anchor at offset zero: rows inserted at the top or a reorder show the new first
+    /// row.
     pub(crate) fn rebuild(
         &mut self,
         rows: usize,
         estimate: &dyn Fn(usize) -> f32,
         offset: f64,
     ) -> Change {
+        let by_key = offset > 0.0;
         self.anchored(offset, |heights, anchor| Applied {
             moved: true,
-            anchor: heights.recount(rows, estimate, anchor),
+            anchor: heights.recount(rows, estimate, anchor, by_key),
         })
     }
 
     /// Sets the heights of `rows` rows from the held measurements and `estimate`.
     ///
-    /// Answers the index of the row that holds the key row `follow` held before. Without keys,
-    /// or when no row holds that key any more, it is `follow`.
-    fn recount(&mut self, rows: usize, estimate: &dyn Fn(usize) -> f32, follow: usize) -> usize {
+    /// With `by_key`, answers the index of the row that holds the key row `follow` held before.
+    /// Without it, without keys, or when no row holds that key any more, it is `follow`.
+    fn recount(
+        &mut self,
+        rows: usize,
+        estimate: &dyn Fn(usize) -> f32,
+        follow: usize,
+        by_key: bool,
+    ) -> usize {
         let followed = if let Some(keys) = self.keys.as_mut() {
-            let followed = keys.bind_following(rows, follow).unwrap_or(follow);
+            let followed = keys
+                .bind_following(rows, follow)
+                .filter(|_| by_key)
+                .unwrap_or(follow);
             self.heights.clear();
             self.measured.clear();
             for index in 0..rows {
@@ -541,6 +553,35 @@ mod tests {
             15.0,
             "the port stays 15px into key 104, now row 34"
         );
+    }
+
+    #[test]
+    fn a_keyed_list_at_its_top_shows_its_new_first_row_after_a_reorder() {
+        let order = std::rc::Rc::new(std::cell::RefCell::new((0_u32..10).collect::<Vec<_>>()));
+        let read = std::rc::Rc::clone(&order);
+        let MeasuredRows { keys, .. } =
+            MeasuredRows::new(20.0).keyed(move |index| read.borrow()[index]);
+        let mut heights = RowHeights::new(keys);
+        heights.rebuild(10, &estimate, 0.0);
+        for index in 0..10 {
+            heights.record(index, 30.0 + index as f32, 0.0);
+            heights.release(index);
+        }
+
+        // Reversed at offset zero: key 0 goes to the bottom, and the list stays at its top.
+        order.borrow_mut().reverse();
+        let change = heights.rebuild(10, &estimate, 0.0);
+        assert_eq!(change.shift, 0.0, "nothing follows key 0 down");
+        assert_eq!(
+            heights.offset_of(1),
+            39.0,
+            "row 0 holds key 9, at the height it was measured at"
+        );
+
+        // Rows inserted in front at offset zero leave the port on the new first row too.
+        *order.borrow_mut() = (100_u32..105).chain(0..10).collect();
+        let change = heights.rebuild(15, &estimate, 0.0);
+        assert_eq!(change.shift, 0.0);
     }
 
     #[test]
